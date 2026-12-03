@@ -14,19 +14,6 @@ namespace OMA.P063869
 
 open ArithmeticFunction Finset
 
-lemma geom (r : ℕ) : ∀ n, r * (∑ i ∈ range n, (r + 1) ^ i) + 1 = (r + 1) ^ n := by
-  intro n
-  induction n with
-  | zero => simp
-  | succ n ih =>
-    rw [sum_range_succ, mul_add, pow_succ]
-    nlinarith [ih]
-
-lemma geom' (p : ℕ) (hp : 1 ≤ p) (n : ℕ) :
-    (p - 1) * (∑ i ∈ range n, p ^ i) + 1 = p ^ n := by
-  obtain ⟨r, rfl⟩ : ∃ r, p = r + 1 := ⟨p - 1, by omega⟩
-  simpa using geom r n
-
 lemma sum_parity (p : ℕ) (hp : p % 2 = 1) : ∀ n, (∑ i ∈ range n, p ^ i) % 2 = n % 2 := by
   intro n
   induction n with
@@ -35,13 +22,10 @@ lemma sum_parity (p : ℕ) (hp : p % 2 = 1) : ∀ n, (∑ i ∈ range n, p ^ i) 
     rw [sum_range_succ, Nat.add_mod, ih, Nat.pow_mod, hp, one_pow]
     omega
 
-lemma three_pow_mod8 : ∀ m : ℕ, 3 ^ m % 8 = 1 ∨ 3 ^ m % 8 = 3 := by
-  intro m
+lemma three_pow_mod8 (m : ℕ) : 3 ^ m % 8 = 1 ∨ 3 ^ m % 8 = 3 := by
   induction m with
   | zero => left; rfl
-  | succ m ih =>
-    rw [pow_succ, Nat.mul_mod]
-    rcases ih with h | h <;> rw [h] <;> norm_num
+  | succ m ih => rw [pow_succ, Nat.mul_mod]; rcases ih with h | h <;> simp [h]
 
 lemma sum_ge (p : ℕ) (hp : 2 ≤ p) (k : ℕ) (hk : 1 ≤ k) : k + 2 ≤ ∑ i ∈ range (k + 1), p ^ i := by
   rw [sum_range_succ]
@@ -59,8 +43,10 @@ lemma key (p k m : ℕ) (hp : p.Prime) (hk : 1 ≤ k)
     (hm : sigma 1 (p ^ k) = 3 ^ m) : p = 2 ∧ k = 1 := by
   rw [sigma_one_apply_prime_pow hp] at hm
   set S := ∑ i ∈ range (k + 1), p ^ i with hS
-  have hgeo := geom' p hp.one_lt.le (k + 1)
-  rw [← hS] at hgeo
+  have hgeo : (p - 1) * S + 1 = p ^ (k + 1) := by
+    have := geom_sum_mul_add (p - 1) (k + 1)
+    rw [Nat.sub_add_cancel hp.one_lt.le, ← hS] at this
+    linarith
   have hSge := sum_ge p hp.two_le k hk
   rw [← hS] at hSge
   rcases hp.eq_two_or_odd with rfl | hodd
@@ -93,10 +79,7 @@ lemma key (p k m : ℕ) (hp : p.Prime) (hk : 1 ≤ k)
     have hp3 : p % 3 = 0 ∨ p % 3 = 1 ∨ p % 3 = 2 := by omega
     rcases hp3 with h0 | h1 | h2
     · -- p = 3
-      have hp3 : p = 3 := by
-        have := (Nat.Prime.eq_one_or_self_of_dvd hp 3 (Nat.dvd_of_mod_eq_zero h0)).resolve_left
-          (by norm_num)
-        omega
+      have hp3 := ((Nat.prime_dvd_prime_iff_eq Nat.prime_three hp).mp (Nat.dvd_of_mod_eq_zero h0)).symm
       subst hp3
       have : 3 ^ (k + 1) % 3 = 0 := by rw [pow_succ]; simp
       omega
@@ -154,9 +137,8 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a063869.main := by
         exact Nat.zero_le _
     · rw [Nat.factorization_eq_zero_of_not_prime x hp]
       exact Nat.zero_le _
-  have h9 : 9 ≤ 3 ^ n :=
-    calc 9 = 3 ^ 2 := by norm_num
-      _ ≤ 3 ^ n := Nat.pow_le_pow_right (by norm_num) hn
+  have h9 : 3 ^ 2 ≤ 3 ^ n := Nat.pow_le_pow_right (by norm_num) hn
+  norm_num at h9
   have hxle := Nat.le_of_dvd (by norm_num) hx2
   interval_cases x
   · exact hx0 rfl
